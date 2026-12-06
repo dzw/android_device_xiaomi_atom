@@ -22,7 +22,6 @@ on:
     branches: [ lineage-21.0 ]
     paths-ignore:
       - 'README.md'
-      - '.github/**'
 
 permissions:
   contents: write
@@ -67,7 +66,6 @@ jobs:
           cat > "$SOURCE_DIR/.repo/local_manifests/atom.xml" <<'XML'
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <remote name="github" fetch="https://github.com/" />
             <project path="device/mediatek/sepolicy_vndr"
                      name="LineageOS/android_device_mediatek_sepolicy_vndr"
                      remote="github" revision="lineage-21" />
