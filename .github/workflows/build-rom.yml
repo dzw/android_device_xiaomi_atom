@@ -132,7 +132,7 @@ jobs:
           export CCACHE_DIR
           export CCACHE_MAXSIZE=50G
           source build/envsetup.sh
-          lunch lineage_atom-trunk_staging-user
+          lunch lineage_atom-ap2a-user
           mka bacon -j"$JOBS"
 
       - name: Collect output and publish release
