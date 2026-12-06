@@ -1,0 +1,181 @@
+name: Build LineageOS 21 for atom
+
+on:
+  workflow_dispatch:
+    inputs:
+      blobs_url:
+        description: 'URL of vendor blobs tarball (tar.gz). Leave empty to use the runner cache'
+        required: false
+        type: string
+        default: ''
+      sync_source:
+        description: 'Run repo sync before building'
+        required: false
+        type: boolean
+        default: true
+      publish_release:
+        description: 'Publish the flashable ZIP as a GitHub Release'
+        required: false
+        type: boolean
+        default: true
+  push:
+    branches: [ lineage-21.0 ]
+    paths-ignore:
+      - 'README.md'
+      - '.github/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atom-rom-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build on self-hosted runner
+    runs-on: [self-hosted, Linux, x64, atom-build]
+    timeout-minutes: 900
+    env:
+      SOURCE_DIR: /home/dzw/android/lineage
+      BLOBS_CACHE: /home/dzw/Downloads/atom-build/atom-vendor-blobs.tar.gz
+      CCACHE_DIR: /home/dzw/.cache/ccache
+      JOBS: '4'
+
+    steps:
+      - name: Check runner environment
+        run: |
+          set -e
+          echo "Runner: $(hostname) | user: $(whoami)"
+          command -v java >/dev/null || { echo "::error::Java 17 is not installed on the runner"; exit 1; }
+          command -v repo >/dev/null || { echo "::error::repo tool is not installed on the runner"; exit 1; }
+          df -h /home || true
+          free -h || true
+
+      - name: Fetch device tree
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/atom-device"
+          git clone --depth 1 -b "$GITHUB_REF_NAME" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/atom-device"
+
+      - name: Write local manifest for device dependencies
+        run: |
+          set -e
+          mkdir -p "$SOURCE_DIR/.repo/local_manifests"
+          cat > "$SOURCE_DIR/.repo/local_manifests/atom.xml" <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remote name="github" fetch="https://github.com/" />
+            <project path="device/mediatek/sepolicy_vndr"
+                     name="LineageOS/android_device_mediatek_sepolicy_vndr"
+                     remote="github" revision="lineage-21" />
+            <project path="kernel/xiaomi/atom"
+                     name="MiCode/Xiaomi_Kernel_OpenSource"
+                     remote="github" revision="pissarro-s-oss" />
+          </manifest>
+          XML
+
+      - name: Init and sync LineageOS 21.0 source
+        run: |
+          set -e
+          mkdir -p "$SOURCE_DIR"
+          if [ ! -d "$SOURCE_DIR/.repo" ]; then
+            cd "$SOURCE_DIR"
+            repo init -u https://github.com/LineageOS/android.git \
+              -b lineage-21.0 --no-clone-bundle --no-tags --depth=1
+          fi
+          if [ "${{ inputs.sync_source }}" = "true" ] || [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            cd "$SOURCE_DIR"
+            ok=0
+            for i in 1 2 3; do
+              if repo sync -c -j"$JOBS" --force-sync --no-clone-bundle --no-tags; then
+                ok=1
+                break
+              fi
+              echo "repo sync attempt $i failed, retrying in 10s..."
+              sleep 10
+            done
+            [ "$ok" = "1" ] || { echo "::error::repo sync failed after 3 attempts"; exit 1; }
+          fi
+
+      - name: Install device tree into source tree
+        run: |
+          set -e
+          mkdir -p "$SOURCE_DIR/device/xiaomi"
+          rm -rf "$SOURCE_DIR/device/xiaomi/atom"
+          cp -a "$RUNNER_TEMP/atom-device" "$SOURCE_DIR/device/xiaomi/atom"
+          rm -rf "$SOURCE_DIR/device/xiaomi/atom/.git"
+
+      - name: Install proprietary blobs and prebuilt kernel
+        run: |
+          set -e
+          BLOBS_SRC="${{ inputs.blobs_url }}"
+          if [ -n "$BLOBS_SRC" ]; then
+            curl -fL --retry 3 -o "$RUNNER_TEMP/atom-blobs.tar.gz" "$BLOBS_SRC"
+          elif [ -f "$BLOBS_CACHE" ]; then
+            cp "$BLOBS_CACHE" "$RUNNER_TEMP/atom-blobs.tar.gz"
+          else
+            echo "::error::No vendor blobs found. Pass blobs_url or place $BLOBS_CACHE on the runner."
+            exit 1
+          fi
+          mkdir -p "$SOURCE_DIR/vendor/xiaomi/atom"
+          tar -xzf "$RUNNER_TEMP/atom-blobs.tar.gz" -C "$SOURCE_DIR/vendor/xiaomi/atom"
+          mkdir -p "$SOURCE_DIR/device/xiaomi/atom"
+          tar -xzf "$RUNNER_TEMP/atom-blobs.tar.gz" -C "$SOURCE_DIR/device/xiaomi/atom" \
+            prebuilt/bootimg 2>/dev/null || true
+
+      - name: Build ROM
+        run: |
+          set -e
+          cd "$SOURCE_DIR"
+          export USE_CCACHE=1
+          export CCACHE_DIR
+          export CCACHE_MAXSIZE=50G
+          source build/envsetup.sh
+          lunch lineage_atom-trunk_staging-user
+          mka bacon -j"$JOBS"
+
+      - name: Collect output and publish release
+        run: |
+          set -e
+          cd "$SOURCE_DIR"
+          ZIP=$(find out/target/product/atom -maxdepth 1 -name 'lineage-*.zip' \
+                -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)
+          test -n "$ZIP" || { echo "::error::Build produced no flashable ZIP"; exit 1; }
+          sha256sum "$ZIP" | tee "${ZIP}.sha256"
+          BASENAME=$(basename "$ZIP")
+          cp "$ZIP" "$RUNNER_TEMP/$BASENAME"
+          cp "${ZIP}.sha256" "$RUNNER_TEMP/${BASENAME}.sha256"
+          echo "ROM built: $RUNNER_TEMP/$BASENAME"
+
+          if [ "${{ inputs.publish_release }}" = "true" ] || [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            TAG="atom-$(date +%Y%m%d-%H%M)-${GITHUB_RUN_NUMBER}"
+            python3 - "$TAG" > "$RUNNER_TEMP/release.json" <<'PY'
+          import json, sys
+          tag = sys.argv[1]
+          print(json.dumps({
+              "tag_name": tag,
+              "name": "LineageOS 21.0 for atom - " + tag,
+              "body": "Automated build from " + __import__('os').environ.get('GITHUB_SHA', '') +
+                      "\n\nVerify with the attached .sha256 file.",
+              "draft": False,
+              "prerelease": True
+          }))
+          PY
+            curl -sSf -X POST \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
+              -d @"$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/release-response.json"
+            RELEASE_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' \
+              "$RUNNER_TEMP/release-response.json")
+            for f in "$RUNNER_TEMP/$BASENAME" "$RUNNER_TEMP/${BASENAME}.sha256"; do
+              curl -sSf -X POST \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                -H "Content-Type: application/octet-stream" \
+                --data-binary "@$f" \
+                "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$(basename "$f")"
+              echo "Uploaded $(basename "$f")"
+            done
+          fi
