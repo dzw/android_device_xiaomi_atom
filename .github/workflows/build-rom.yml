@@ -38,6 +38,7 @@ jobs:
     timeout-minutes: 900
     env:
       SOURCE_DIR: /home/dzw/android/lineage
+      REPO_BIN: /home/dzw/bin/repo
       BLOBS_CACHE: /home/dzw/Downloads/atom-build/atom-vendor-blobs.tar.gz
       CCACHE_DIR: /home/dzw/.cache/ccache
       JOBS: '4'
@@ -48,7 +49,7 @@ jobs:
           set -e
           echo "Runner: $(hostname) | user: $(whoami)"
           command -v java >/dev/null || { echo "::error::Java 17 is not installed on the runner"; exit 1; }
-          command -v repo >/dev/null || { echo "::error::repo tool is not installed on the runner"; exit 1; }
+          [ -x "$REPO_BIN" ] || { echo "::error::repo tool not found at $REPO_BIN"; exit 1; }
           df -h /home || true
           free -h || true
 
@@ -82,14 +83,14 @@ jobs:
           mkdir -p "$SOURCE_DIR"
           if [ ! -d "$SOURCE_DIR/.repo" ]; then
             cd "$SOURCE_DIR"
-            repo init -u https://github.com/LineageOS/android.git \
+            "$REPO_BIN" init -u https://github.com/LineageOS/android.git \
               -b lineage-21.0 --no-clone-bundle --no-tags --depth=1
           fi
           if [ "${{ inputs.sync_source }}" = "true" ] || [ "$GITHUB_EVENT_NAME" = "push" ]; then
             cd "$SOURCE_DIR"
             ok=0
             for i in 1 2 3; do
-              if repo sync -c -j"$JOBS" --force-sync --no-clone-bundle --no-tags; then
+              if "$REPO_BIN" sync -c -j"$JOBS" --force-sync --no-clone-bundle --no-tags; then
                 ok=1
                 break
               fi
