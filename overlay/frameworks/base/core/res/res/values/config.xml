@@ -866,13 +866,13 @@
     <integer name="config_udfps_illumination_transition_ms">0</integer>
 
     <!-- Whether devices suports in-display fingerprint when screen is off -->
-    <bool name="config_supportsScreenOffUdfps">true</bool>
+    <bool name="config_supportsScreenOffUdfps">false</bool>
 
     <!-- Custom Config  -->
     <bool name="config_notifyClientOnFingerprintCancelSuccess">true</bool>
     <bool name="config_sendCameraStatusIntent">true</bool>
-    <bool name="config_supportsInDisplayFingerprint">true</bool>
-    <bool name="config_supportsScreenOffInDisplayFingerprint">true</bool>
+    <bool name="config_supportsInDisplayFingerprint">false</bool>
+    <bool name="config_supportsScreenOffInDisplayFingerprint">false</bool>
     <bool name="config_haveHigherAspectRatioScreen">true</bool>
     <integer name="config_navBarInteractionMode">2</integer>
     <!-- Night display color temperature calibration -->

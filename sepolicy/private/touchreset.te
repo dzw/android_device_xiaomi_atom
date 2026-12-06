@@ -1,0 +1,7 @@
+type touchreset, domain;
+type touchreset_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(touchreset)
+
+# /sys/bus/i2c/drivers/fts_ts/{bind,unbind} 没有被单独打标签，属于通用 sysfs。
+# 该域不是 coredomain，因此不受 coredomain 的 sysfs 写限制。
+allow touchreset sysfs:file rw_file_perms;

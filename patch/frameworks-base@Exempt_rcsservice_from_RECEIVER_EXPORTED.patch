@@ -1,0 +1,42 @@
+From c09d5d23dc24351d0c42dd70435837f572513e86 Mon Sep 17 00:00:00 2001
+From: dzw <dzwwgy@163.com>
+Date: Fri, 18 Dec 2026 06:32:56 +0800
+Subject: [PATCH] Exempt com.android.service.ims from RECEIVER_EXPORTED
+ requirement
+
+Xiaomi's prebuilt RcsService.apk (com.android.service.ims) targets SDK 34 but
+registers its dynamic broadcast receiver without RECEIVER_EXPORTED /
+RECEIVER_NOT_EXPORTED. AOSP 14 throws a SecurityException for that, so the
+persistent rcsservice crash-loops. Exempt only this vendor package and keep
+the Android 14 requirement for every other caller.
+
+Change-Id: I710a191daee6278995aec314d733b02b1581143a
+---
+ .../com/android/server/am/ActivityManagerService.java | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/services/core/java/com/android/server/am/ActivityManagerService.java b/services/core/java/com/android/server/am/ActivityManagerService.java
+index a01a9536da5f..2d59fdc039b7 100644
+--- a/services/core/java/com/android/server/am/ActivityManagerService.java
++++ b/services/core/java/com/android/server/am/ActivityManagerService.java
+@@ -14462,8 +14462,15 @@ public class ActivityManagerService extends IActivityManager.Stub
+         // Don't enforce the flag check if we're EITHER registering for only protected
+         // broadcasts, or the receiver is null (a sticky broadcast). Sticky broadcasts should
+         // not be used generally, so we will be marking them as exported by default
+-        boolean requireExplicitFlagForDynamicReceivers = CompatChanges.isChangeEnabled(
+-                DYNAMIC_RECEIVER_EXPLICIT_EXPORT_REQUIRED, callingUid);
++        // [atom] Xiaomi's prebuilt RcsService.apk (com.android.service.ims) targets SDK 34
++        // but registers its broadcast receiver without RECEIVER_EXPORTED /
++        // RECEIVER_NOT_EXPORTED. AOSP 14 rejects that with a SecurityException, so the
++        // persistent rcsservice crash-loops. Exempt this one vendor package; keep the
++        // Android 14 requirement for every other app.
++        boolean requireExplicitFlagForDynamicReceivers =
++                !"com.android.service.ims".equals(callerPackage)
++                && CompatChanges.isChangeEnabled(
++                        DYNAMIC_RECEIVER_EXPLICIT_EXPORT_REQUIRED, callingUid);
+ 
+         // A receiver that is visible to instant apps must also be exported.
+         final boolean unexportedReceiverVisibleToInstantApps =
+-- 
+2.25.1
+

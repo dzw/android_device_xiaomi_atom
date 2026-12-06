@@ -16,13 +16,17 @@ $(call inherit-product, device/xiaomi/atom/device.mk)
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
 EVO_BUILD_TYPE := UNOFFICIAL
-EXTRA_UDFPS_ANIMATIONS := true
 TARGET_BUILD_APERTURE_CAMERA := false
 TARGET_SUPPORTS_QUICK_TAP := true
 TARGET_USES_MINI_GAPPS := true
 PRODUCT_DEFAULT_DEV_CERTIFICATE := build/make/target/product/security/releasekey
 
 # Device identifier. This must come after all inclusions.
+# 诊断用：让 logd 把日志持久化到 /data/misc/logd，便于抓取早期启动日志
+PRODUCT_PROPERTY_OVERRIDES += \
+    persist.logd.logpersistd=logcatd \
+    persist.logd.logpersistd.size=32
+
 PRODUCT_NAME := lineage_atom
 PRODUCT_DEVICE := atom
 PRODUCT_BRAND := Redmi

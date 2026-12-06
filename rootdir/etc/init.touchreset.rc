@@ -1,0 +1,15 @@
+# 亮屏后重新初始化 FocalTech 触摸驱动。
+#
+# 预编译内核里的 fts_ts 驱动在 suspend/resume 之后没有让触摸 IC 退出手势
+# 模式，导致亮屏后触摸只上报 KEY_WAKEUP（双击手势）而没有 ABS_MT 坐标，
+# 表现为锁屏亮起后整块屏幕无法触控。重新 probe 一次 i2c 驱动可恢复。
+service touchreset /system/bin/touchfix reinit
+    class main
+    user root
+    group root
+    oneshot
+    disabled
+
+# Display.STATE_ON == 2，由 PowerManagerService 写入
+on property:debug.tracing.screen_state=2
+    start touchreset

@@ -1,0 +1,5 @@
+cc_binary {
+    name: "touchfix",
+    srcs: ["touchfix.c"],
+    cflags: ["-Wall"],
+}

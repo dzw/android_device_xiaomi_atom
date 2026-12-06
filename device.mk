@@ -75,9 +75,7 @@ PRODUCT_PACKAGES += \
     libaudiofoundation \
     libaudiofoundation.vendor \
     libaudio-resampler \
-    tinymix \
-    MtkInCallService \
-    BesLoudness
+    tinymix
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio/audio_device.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_device.xml \
@@ -133,8 +131,7 @@ PRODUCT_PACKAGES += \
     android.hardware.vibrator@1.2.vendor \
     android.hardware.vibrator-V1-ndk.vendor \
     android.hardware.vibrator@1.0-impl \
-    android.hardware.vibrator@1.0-service \
-    android.hardware.vibrator-service.mediatek
+    android.hardware.vibrator@1.0-service
 
 # Camera
 PRODUCT_PACKAGES += \
@@ -190,14 +187,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     fastbootd
 
-# Fingerprint
+# Touch / display interfaces (fingerprint service itself is disabled below)
 PRODUCT_PACKAGES += \
     vendor.goodix.hardware.biometrics.fingerprint@2.1 \
     vendor.xiaomi.hardware.fingerprintextension@1.0  \
     vendor.xiaomi.hardware.touchfeature@1.0 \
     vendor.xiaomi.hardware.displayfeature@1.0 \
-    vendor.xiaomi.hardware.fingerprintextension@1.0.vendor \
-    android.hardware.biometrics.fingerprint@2.3-service.xiaomi_atom
+    vendor.xiaomi.hardware.fingerprintextension@1.0.vendor
 
 # Fstab
 PRODUCT_COPY_FILES += \
@@ -268,8 +264,9 @@ PRODUCT_COPY_FILES += \
    $(LOCAL_PATH)/configs/media/media_codecs_google_video_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_video_le.xml \
    $(LOCAL_PATH)/configs/media/media_codecs_mediatek_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_mediatek_audio.xml \
    $(LOCAL_PATH)/configs/media/media_codecs_mediatek_video.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_mediatek_video.xml \
-   $(LOCAL_PATH)/configs/media/media_codecs_performance.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_performance.xml \
-   $(LOCAL_PATH)/configs/media/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_V1_0.xml
+   $(LOCAL_PATH)/configs/media/media_codecs_performance.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_performance.xml
+# 该文件未随仓库提交，系统镜像里也不存在（MTK 放在 stock vendor 分区），先去掉避免编不过
+#   $(LOCAL_PATH)/configs/media/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_V1_0.xml
 
 # Net
 PRODUCT_PACKAGES += \
@@ -292,8 +289,7 @@ PRODUCT_PACKAGES += \
     android.hardware.power@1.0.vendor \
     android.hardware.power@1.1.vendor \
     android.hardware.power@1.2.vendor \
-    android.hardware.power@1.3.vendor \
-    android.hardware.power-service-mediatek
+    android.hardware.power@1.3.vendor
 
 # RenderScript
 PRODUCT_PACKAGES += \
@@ -317,8 +313,7 @@ PRODUCT_PACKAGES += \
 
 # USB
 PRODUCT_PACKAGES += \
-    android.hardware.usb@1.0-service \
-    android.hardware.usb-service.mediatek
+    android.hardware.usb@1.0-service
 
 # Vendor Init
 PRODUCT_PACKAGES += \
@@ -354,4 +349,17 @@ $(call inherit-product, $(LOCAL_PATH)/prebuilt/lawnchair.mk)
 # $(call inherit-product, $(LOCAL_PATH)/LogCollector/log_collector.mk)
 
 $(call inherit-product, vendor/xiaomi/atom/atom-vendor.mk)
+
+# Fingerprint hardware is broken: disable the fingerprint HAL completely so it
+# cannot force the touch controller into FOD/gesture mode.
+PRODUCT_PACKAGES := $(filter-out init.mfp-daemon mfp-daemon, $(PRODUCT_PACKAGES))
+
+# Touch driver reinit on screen-on.
+# 预编译内核的 fts_ts 驱动在 suspend/resume 后不会让触摸 IC 退出手势模式，
+# 亮屏后只有 KEY_WAKEUP 没有坐标。亮屏时重新 probe 一次 i2c 驱动即可恢复。
+PRODUCT_PACKAGES += \
+    touchfix
+
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/rootdir/etc/init.touchreset.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/init.touchreset.rc
 

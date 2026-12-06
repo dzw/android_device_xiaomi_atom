@@ -41,12 +41,6 @@ dex_import {
 }
 
 dex_import {
-	name: "mediatek-services",
-	owner: "xiaomi",
-	jars: ["mediatek-services.jar"]
-}
-
-dex_import {
 	name: "mediatek-telecom-common",
 	owner: "xiaomi",
 	jars: ["mediatek-telecom-common.jar"]
