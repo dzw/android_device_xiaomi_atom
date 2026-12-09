@@ -190,14 +190,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     fastbootd
 
-# Fingerprint
+# Touch / display interfaces (fingerprint service itself is disabled below)
 PRODUCT_PACKAGES += \
     vendor.goodix.hardware.biometrics.fingerprint@2.1 \
     vendor.xiaomi.hardware.fingerprintextension@1.0  \
     vendor.xiaomi.hardware.touchfeature@1.0 \
     vendor.xiaomi.hardware.displayfeature@1.0 \
-    vendor.xiaomi.hardware.fingerprintextension@1.0.vendor \
-    android.hardware.biometrics.fingerprint@2.3-service.xiaomi_atom
+    vendor.xiaomi.hardware.fingerprintextension@1.0.vendor
 
 # Fstab
 PRODUCT_COPY_FILES += \
@@ -354,4 +353,8 @@ $(call inherit-product, $(LOCAL_PATH)/prebuilt/lawnchair.mk)
 # $(call inherit-product, $(LOCAL_PATH)/LogCollector/log_collector.mk)
 
 $(call inherit-product, vendor/xiaomi/atom/atom-vendor.mk)
+
+# Fingerprint hardware is broken: disable the fingerprint HAL completely so it
+# cannot force the touch controller into FOD/gesture mode.
+PRODUCT_PACKAGES := $(filter-out init.mfp-daemon mfp-daemon, $(PRODUCT_PACKAGES))
 

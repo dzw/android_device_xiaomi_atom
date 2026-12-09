@@ -113,9 +113,9 @@ BOARD_MAIN_SIZE := 9124708352
 BOARD_MAIN_PARTITION_LIST := system product vendor
 BOARD_SUPER_PARTITION_ERROR_LIMIT := 9124708352
 
-# FOD
-TARGET_SURFACEFLINGER_UDFPS_LIB := //$(DEVICE_PATH):libudfps_extension.xiaomi_atom
-TARGET_USES_FOD_ZPOS := true
+# FOD disabled: fingerprint hardware is broken
+# TARGET_SURFACEFLINGER_UDFPS_LIB := //$(DEVICE_PATH):libudfps_extension.xiaomi_atom
+# TARGET_USES_FOD_ZPOS := true
 
 # HIDL
 DEVICE_MATRIX_FILE += $(DEVICE_PATH)/compatibility_matrix.xml
